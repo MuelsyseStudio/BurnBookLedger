@@ -6,17 +6,24 @@ import {
   getStorePaths,
   hasLocalDataFile,
   loadAppConfig,
+  saveAppConfig,
   loadLocalData,
   saveLocalData,
   writePidInfo,
   clearPidInfo
 } from './store.mjs';
+import {
+  VALID_AI_PROVIDERS,
+  getAiRuntimeStatus,
+  runAiJsonTask
+} from './ai-engine.mjs';
+import { analyzeMonthlyBillFile } from './bill-file-parser.mjs';
 
 import liveRatesFn from '../netlify/functions/live-rates.mjs';
 import appIconFn from '../netlify/functions/app-icon.mjs';
-import parseScreenshotFn from '../netlify/functions/parse-screenshot.mjs';
-import parseMonthlyBillFn from '../netlify/functions/parse-monthly-bill.mjs';
-import aiReviewFn from '../netlify/functions/ai-review.mjs';
+import { buildParseScreenshotPrompt } from '../netlify/functions/parse-screenshot.mjs';
+import { buildParseMonthlyBillPrompt } from '../netlify/functions/parse-monthly-bill.mjs';
+import { buildAiReviewPrompt } from '../netlify/functions/ai-review.mjs';
 
 const PUBLIC_DIR = path.join(PROJECT_ROOT, 'public');
 
@@ -36,11 +43,13 @@ const MIME_TYPES = {
 
 const FUNCTION_ROUTES = new Map([
   ['/api/rates', liveRatesFn],
-  ['/api/app-icon', appIconFn],
-  ['/api/parse-screenshot', parseScreenshotFn],
-  ['/api/parse-monthly-bill', parseMonthlyBillFn],
-  ['/api/ai-review', aiReviewFn]
+  ['/api/app-icon', appIconFn]
 ]);
+
+async function readJsonBody(req, maxBytes = 10 * 1024 * 1024) {
+  const raw = await readRequestBody(req, maxBytes);
+  return JSON.parse(raw.toString('utf8') || '{}');
+}
 
 function readRequestBody(req, maxBytes = 10 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
@@ -116,7 +125,7 @@ export function createSubledgerServer(options = {}) {
     // 1. Health check endpoint
     if (pathname === '/api/health' && req.method === 'GET') {
       const { dataFile } = getStorePaths();
-      const freshCfg = loadAppConfig();
+      const aiStatus = getAiRuntimeStatus();
       return sendJson(res, 200, {
         ok: true,
         app: 'SubLedger',
@@ -125,8 +134,212 @@ export function createSubledgerServer(options = {}) {
         host,
         port,
         dataFile,
-        hasAiKey: Boolean(freshCfg.geminiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_GEMINI_BASE_URL)
+        hasAiKey: Boolean(aiStatus.geminiApiReady || aiStatus.effectiveProvider),
+        aiProvider: aiStatus.aiProvider,
+        effectiveAi: aiStatus.effectiveProvider
       });
+    }
+
+    // 2. Local AI config & CLI detection endpoints
+    if (pathname === '/api/ai-config') {
+      if (req.method === 'GET') {
+        const forceDetect = parsedUrl.searchParams.get('refresh') === '1';
+        return sendJson(res, 200, {
+          ok: true,
+          config: getAiRuntimeStatus({ forceDetect })
+        });
+      }
+      if (req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req, 256 * 1024);
+          const updates = {};
+          if (body.aiProvider !== undefined) {
+            const prov = String(body.aiProvider).trim() || 'auto';
+            if (!VALID_AI_PROVIDERS.includes(prov)) {
+              return sendJson(res, 400, { ok: false, error: `不支持的 AI 引擎：${prov}` });
+            }
+            updates.aiProvider = prov;
+          }
+          if (body.aiModel !== undefined) {
+            updates.aiModel = String(body.aiModel).trim();
+          }
+          if (body.geminiBaseUrl !== undefined) {
+            updates.geminiBaseUrl = String(body.geminiBaseUrl).trim();
+          }
+          if (body.clearGeminiApiKey === true) {
+            updates.geminiApiKey = '';
+          } else if (typeof body.geminiApiKey === 'string' && body.geminiApiKey.trim() !== '') {
+            updates.geminiApiKey = body.geminiApiKey.trim();
+          }
+          saveAppConfig(updates);
+          loadAppConfig();
+          return sendJson(res, 200, {
+            ok: true,
+            config: getAiRuntimeStatus({ forceDetect: false })
+          });
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err?.message || '配置保存失败' });
+        }
+      }
+      return sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+    }
+
+    if (pathname === '/api/ai-detect' && req.method === 'POST') {
+      return sendJson(res, 200, {
+        ok: true,
+        config: getAiRuntimeStatus({ forceDetect: true })
+      });
+    }
+
+    if (pathname === '/api/ai-test' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 64 * 1024);
+        const started = Date.now();
+        const result = await runAiJsonTask({
+          systemPrompt: '你是连通性自检助手。只输出严格合法的单个 JSON 对象，不要附加任何解释或代码块。',
+          userPrompt: '请原样返回 JSON：{"ok":true,"status":"ready"}',
+          temperature: 0,
+          overrideProvider: body.aiProvider || null,
+          overrideModel: body.aiModel !== undefined ? body.aiModel : null
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          provider: result.provider,
+          providerLabel: result.providerLabel,
+          model: result.model,
+          latencyMs: Date.now() - started
+        });
+      } catch (err) {
+        return sendJson(res, err?.statusCode || 500, {
+          ok: false,
+          error: err?.message || String(err)
+        });
+      }
+    }
+
+    // 3. Local unified AI routes (supports Web-configured Gemini API Key & detected local AI CLIs)
+    if (pathname === '/api/ai-review' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 2 * 1024 * 1024);
+        const { items, summaryStats, mode = 'insight' } = body || {};
+        if (!Array.isArray(items) || items.length === 0) {
+          return sendJson(res, 400, { error: '请先添加至少 1 项订阅后再生成 AI 点评' });
+        }
+        const promptCfg = buildAiReviewPrompt({ items, summaryStats, mode });
+        const result = await runAiJsonTask(promptCfg);
+        return sendJson(res, 200, {
+          ok: true,
+          mode,
+          generatedAt: new Date().toISOString(),
+          review: result.data,
+          provider: result.provider,
+          providerLabel: result.providerLabel,
+          model: result.model
+        });
+      } catch (err) {
+        return sendJson(res, err?.statusCode || 500, {
+          error: err?.message || String(err)
+        });
+      }
+    }
+
+    if (pathname === '/api/parse-screenshot' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 10 * 1024 * 1024);
+        const { imageBase64, mimeType, today } = body || {};
+        if (!imageBase64 || typeof imageBase64 !== 'string') {
+          return sendJson(res, 400, { error: '未收到有效的截图数据' });
+        }
+        if (imageBase64.length > 5_500_000) {
+          return sendJson(res, 413, { error: '图片体积过大，请压缩后重试' });
+        }
+        const promptCfg = buildParseScreenshotPrompt({ today });
+        const result = await runAiJsonTask({ ...promptCfg, imageBase64, mimeType });
+        return sendJson(res, 200, {
+          ok: true,
+          data: result.data,
+          provider: result.provider,
+          providerLabel: result.providerLabel,
+          model: result.model
+        });
+      } catch (err) {
+        return sendJson(res, err?.statusCode || 500, {
+          error: err?.message || String(err)
+        });
+      }
+    }
+
+    if (pathname === '/api/parse-monthly-bill' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req, 22 * 1024 * 1024);
+        const { imageBase64, fileBase64, fileName = '', mimeType = '', targetMonth } = body || {};
+
+        if (fileBase64 && typeof fileBase64 === 'string' && !String(mimeType).toLowerCase().startsWith('image/')) {
+          if (fileBase64.length > 20_500_000) {
+            return sendJson(res, 413, { error: '账单文件过大（上限约 15MB），请导出单月账单后重试' });
+          }
+          const analyzed = analyzeMonthlyBillFile({ fileBase64, fileName, mimeType, targetMonth });
+          if (analyzed.parsedLocally && analyzed.data) {
+            return sendJson(res, 200, {
+              ok: true,
+              data: analyzed.data,
+              provider: 'local-parser',
+              providerLabel: analyzed.parserLabel,
+              model: '本地账单规则引擎'
+            });
+          }
+          if (analyzed.extractedText) {
+            const promptCfg = buildParseMonthlyBillPrompt({
+              targetMonth,
+              fileName,
+              extractedText: analyzed.extractedText
+            });
+            const result = await runAiJsonTask(promptCfg);
+            return sendJson(res, 200, {
+              ok: true,
+              data: result.data,
+              provider: result.provider,
+              providerLabel: result.providerLabel,
+              model: result.model
+            });
+          }
+          if (analyzed.binaryAttachment) {
+            const promptCfg = buildParseMonthlyBillPrompt({ targetMonth, fileName });
+            const result = await runAiJsonTask({
+              ...promptCfg,
+              attachment: analyzed.binaryAttachment
+            });
+            return sendJson(res, 200, {
+              ok: true,
+              data: result.data,
+              provider: result.provider,
+              providerLabel: result.providerLabel,
+              model: result.model
+            });
+          }
+          return sendJson(res, 400, { error: '未能读取该账单文件内容，请确认文件未加密或未损坏' });
+        }
+
+        if (!imageBase64 || typeof imageBase64 !== 'string') {
+          return sendJson(res, 400, { error: '未收到有效的账单截图或账单文件' });
+        }
+        if (imageBase64.length > 5_500_000) {
+          return sendJson(res, 413, { error: '图片体积过大，请重试' });
+        }
+        const promptCfg = buildParseMonthlyBillPrompt({ targetMonth });
+        const result = await runAiJsonTask({ ...promptCfg, imageBase64, mimeType });
+        return sendJson(res, 200, {
+          ok: true,
+          data: result.data,
+          provider: result.provider,
+          providerLabel: result.providerLabel,
+          model: result.model
+        });
+      } catch (err) {
+        return sendJson(res, err?.statusCode || 500, {
+          error: err?.message || String(err)
+        });
+      }
     }
 
     // 2. Local persistent store sync endpoint (Web UI <-> ~/.subledger/data.json <-> CLI)

@@ -14,10 +14,10 @@
    - 支持**首月特惠 + 次月恢复原价**双轨计算、多人家庭组拼车平摊、两年（720 天）/年付/季付/买断制全周期折算。
 3. **单次消费与游戏氪金按月均摊**
    - 卡片内置 **`+氪金` / `+加购`** 挂载功能：例如游戏 `¥648` 礼包可均摊到当月（或 `2/3/6/12` 个月），期满自动归零，不污染后续固定月卡预测。
-4. **独立「月度日常总账」与智能渠道防重**
-   - 月底支持上传或 `Ctrl+V` 粘贴**微信支付 / 支付宝月度账单统计截图**，AI 自动提取餐饮、购物、交通等分类金额，并自动剥离已记入订阅仓的重合扣款（防止算双倍）。
-5. **AI 截图智能填表 & 订阅者人格画像点评**
-   - 粘贴会员中心或扣款截图即可自动识别名称、价格、币种与到期时间；支持一键生成「深度画像」与「毒舌锐评」双模式账单点评。
+4. **独立「月度日常总账」与多格式账单导入防重**
+   - 月底支持上传或 `Ctrl+V` 粘贴**微信支付 / 支付宝月度账单统计截图**，也支持直接导入**账单文件（微信 `.xlsx` / `.csv`、支付宝 GBK/UTF-8 `.csv`、信用卡 `.pdf` / `.txt` / `.json`）**；标准微信/支付宝 CSV 与 Excel 本地零依赖精准秒级汇总，PDF/文本自动交由 AI 提取分类，并自动剥离已记入订阅仓的重合扣款（防止算双倍）。
+5. **AI 截图智能填表、订阅者人格画像 & 本机 AI CLI 免 Key 自动接管**
+   - 支持在网页右上角 **「设置与 AI」** 中直接配置 Gemini API Key / 自定义中转 / 模型，也可一键检测并直接调用本机已登录的 AI 套餐 CLI（`Codex CLI` / `Cursor CLI` / `Claude Code` / `Gemini CLI` / `Antigravity CLI`），免填 API Key 即可使用 AI 识图与「深度画像 / 毒舌锐评」账单点评。
 
 ---
 
@@ -60,19 +60,24 @@ npx github:MuelsyseStudio/subledger
 | `subledger rates` | 立即拉取最新国际外汇中间价并更新本地账本 |
 | `subledger export [--csv] [路径]` | 导出完整 JSON 备份文件或 Excel 兼容（UTF-8 BOM）CSV 表格 |
 | `subledger import <备份.json>` | 从 JSON 备份文件恢复订阅与日常月账单记录 |
-| `subledger config [选项]` | 查看或设置本地配置（如 `subledger config --gemini-key <API_KEY> --port 4780`） |
+| `subledger config [选项]` | 查看本机检测到的 AI CLI 状态，或设置本地配置（`--provider <auto\|codex\|cursor\|claude\|gemini-cli\|agy\|gemini-api>`、`--gemini-key <API_KEY>`、`--model <MODEL>`、`--port 4780`） |
 
 ---
 
-## 开启本地 AI 识图与账单点评（可选）
+## 开启本地 AI 识图、文件解析与账单点评（可选）
 
-如果需要在线下本地服务中使用 **AI 截图自动填表**、**微信/支付宝月账单识图** 与 **AI 订阅者画像点评**，只需配置 Google Gemini API Key：
+SubLedger 本地运行时提供两种免折腾的 AI 接入方式，**均可在网页右上角「设置与 AI → AI 引擎与本地套餐」中直接可视化配置并一键测试连通**（保存到 `~/.subledger/config.json`，无需重启服务）：
 
-```bash
-subledger config --gemini-key "AIzaSy..."
-```
-
-（也可在项目根目录创建 `.env` 文件填入 `GEMINI_API_KEY=...`，详见 `.env.example`。）
+1. **自动使用本机已登录 AI 套餐 CLI（默认 `auto` 模式，免填 API Key）**：
+   - 自动探测本机已安装且登录的 `Codex CLI`（ChatGPT 套餐，支持原生 `-i` 截图识图）、`Cursor Agent CLI`、`Claude Code CLI`、`Gemini CLI`、`Antigravity CLI (agy)`，未填写 API Key 时自动调用可用 CLI。
+2. **网页直填或命令行配置 Google Gemini API Key / 自定义中转**：
+   - 直接在网页弹窗填入即可，或通过命令行配置：
+   ```bash
+   subledger config --gemini-key "AIzaSy..."
+   # 也可锁定指定引擎或模型
+   subledger config --provider codex
+   ```
+   （同样兼容项目根目录 `.env` 中的 `GEMINI_API_KEY`，详见 `.env.example`。）
 
 ---
 
@@ -92,6 +97,8 @@ subledger/
 ├── src/
 │   ├── server.mjs             # 零额外框架依赖的本地 HTTP + Serverless 函数宿主服务
 │   ├── store.mjs              # ~/.subledger 本地原子化数据存储与环境配置引擎
+│   ├── ai-engine.mjs          # 本机 AI 套餐 CLI 自动检测、鉴权识别与统一调度引擎
+│   ├── bill-file-parser.mjs   # 零依赖微信/支付宝 .xlsx/.csv 精准解析与文档预处理模块
 │   └── metrics.mjs            # 跨币种周期折算、单次均摊与月度现金流核心计算模块
 ├── public/
 │   ├── index.html             # 双账本 Web 界面（订阅与氪金账本 + 月度日常总账）

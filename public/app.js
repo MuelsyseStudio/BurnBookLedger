@@ -269,7 +269,10 @@
     mbTotalManuallyEdited: false,
     pendingDetectedMerchants: [],
     localServerConnected: false,
-    localDataPath: ''
+    localDataPath: '',
+    aiConfig: null,
+    settingsTab: 'budget',
+    clearGeminiKeyPending: false
   };
 
   let localSyncTimer = null;
@@ -298,6 +301,7 @@
 
       uiState.localServerConnected = true;
       uiState.localDataPath = payload.dataFile || '~/.subledger/data.json';
+      fetchAiConfig(false);
 
       if (payload.exists && payload.state && Array.isArray(payload.state.subscriptions)) {
         state = {
@@ -736,6 +740,9 @@
 
       const result = await resp.json().catch(() => ({}));
       if (!resp.ok || !result.ok || !result.data) {
+        if (resp.status === 503 && uiState.localServerConnected) {
+          openSettingsModal('ai');
+        }
         throw new Error(result.error || `请求失败 (${resp.status})`);
       }
 
@@ -2186,6 +2193,9 @@
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok || !data.review) {
+        if (res.status === 503 && uiState.localServerConnected) {
+          openSettingsModal('ai');
+        }
         throw new Error(data.error || `请求失败 (${res.status})`);
       }
 
@@ -2195,7 +2205,8 @@
         generatedAt: data.generatedAt || new Date().toISOString()
       };
       saveState();
-      showToast(mode === 'roast' ? 'AI 毒舌锐评已出炉！' : 'AI 订阅者画像已生成！');
+      const via = data.providerLabel ? `（${data.providerLabel}）` : '';
+      showToast(`${mode === 'roast' ? 'AI 毒舌锐评已出炉' : 'AI 订阅者画像已生成'}${via}！`);
     } catch (err) {
       const msg = window.location.protocol === 'file:'
         ? '离线本地文件模式不支持云端 AI 点评，请在线上站点中使用'
@@ -2575,7 +2586,7 @@
       mbListEl.innerHTML = `
         <div class="empty-state" style="padding: 32px 18px;">
           <h3 style="margin-top:0;">尚未录入 ${m + 1} 月日常账单</h3>
-          <p>打开微信「我 → 服务 → 钱包 → 账单 → 统计」或支付宝「我的 → 账单 → 月账单」，截一张图粘贴到上方即可自动解析各分类开销并防重合成总账。</p>
+          <p>打开微信「我 → 服务 → 钱包 → 账单 → 统计 / 下载账单」或支付宝「我的 → 账单 → 月账单 / 开具流水」，将截图或导出的 CSV / Excel / PDF 文件拖到上方即可自动汇总分类并防重合成总账。</p>
           <button type="button" class="btn btn-secondary btn-sm" id="btnEmptyManualBill">+ 手动输入月账单总额</button>
         </div>
       `;
@@ -2691,10 +2702,51 @@
     openModal('dailyBillModal');
   }
 
+  const SUPPORTED_BILL_FILE_EXTS = new Set(['.csv', '.xlsx', '.xls', '.pdf', '.txt', '.tsv', '.json', '.md']);
+
+  function getFileExtLower(name) {
+    const m = String(name || '').toLowerCase().match(/(\.[a-z0-9]+)$/);
+    return m ? m[1] : '';
+  }
+
+  function isImageUploadFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith('image/')) return true;
+    return ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.avif'].includes(getFileExtLower(file.name));
+  }
+
+  function isSupportedMonthlyBillFile(file) {
+    if (!file) return false;
+    if (isImageUploadFile(file)) return true;
+    const ext = getFileExtLower(file.name);
+    if (SUPPORTED_BILL_FILE_EXTS.has(ext)) return true;
+    const mime = String(file.type || '').toLowerCase();
+    return mime === 'application/pdf' || mime.startsWith('text/') || mime.includes('csv') || mime.includes('excel') || mime.includes('spreadsheetml') || mime.includes('json');
+  }
+
+  function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx !== -1 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error('文件读取失败，请检查文件是否被其他程序占用'));
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function recognizeMonthlyBillImage(file) {
     if (!file || uiState.isRecognizingDaily) return;
-    if (!file.type.startsWith('image/')) {
-      showToast('请上传图片格式的月账单截图');
+    if (!isSupportedMonthlyBillFile(file)) {
+      showToast('支持图片及 CSV / Excel(.xlsx/.xls) / PDF / TXT / JSON 账单文件');
+      return;
+    }
+
+    const isImg = isImageUploadFile(file);
+    if (!isImg && file.size > 15 * 1024 * 1024) {
+      showToast('账单文件超过 15MB，请导出单月账单后再导入');
       return;
     }
 
@@ -2703,22 +2755,43 @@
     }
 
     uiState.isRecognizingDaily = true;
-    setDailyVisionState('loading', 'AI 正在解析月度账单…', '正在识别总支出、餐饮/购物等分类金额及扣款渠道，请稍候 2~3 秒');
+    if (isImg) {
+      setDailyVisionState('loading', 'AI 正在解析月度账单截图…', '正在识别总支出、餐饮/购物等分类金额及扣款渠道，请稍候');
+    } else {
+      setDailyVisionState('loading', `正在解析账单文件「${file.name}」…`, '微信 / 支付宝 CSV 与 Excel 将本地秒级精准汇总，PDF / 文本将自动交由 AI 提取分类');
+    }
 
     try {
-      const { imageBase64, mimeType } = await compressImageForAI(file);
+      let bodyPayload;
+      if (isImg) {
+        const { imageBase64, mimeType } = await compressImageForAI(file);
+        bodyPayload = {
+          imageBase64,
+          mimeType,
+          fileName: file.name || '',
+          targetMonth: getDailyMonthKey()
+        };
+      } else {
+        const fileBase64 = await readFileAsBase64(file);
+        bodyPayload = {
+          fileBase64,
+          mimeType: file.type || '',
+          fileName: file.name || '',
+          targetMonth: getDailyMonthKey()
+        };
+      }
+
       const resp = await fetch('/api/parse-monthly-bill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64,
-          mimeType,
-          targetMonth: getDailyMonthKey()
-        })
+        body: JSON.stringify(bodyPayload)
       });
 
       const result = await resp.json().catch(() => ({}));
       if (!resp.ok || !result.ok || !result.data) {
+        if (resp.status === 503 && uiState.localServerConnected) {
+          openSettingsModal('ai');
+        }
         throw new Error(result.error || `请求失败 (${resp.status})`);
       }
 
@@ -2732,19 +2805,20 @@
         }
       }
 
+      const viaLabel = result.providerLabel ? `（${result.providerLabel}）` : '';
       setDailyVisionState(
         'success',
-        `识别完成：${d.sourceLabel || '月度账单'} (¥${formatMoney(d.totalAmount || 0)})`,
-        '已自动填入分类明细弹窗，核对无误点击「保存月度账单」即可自动防重合成'
+        `解析完成：${d.sourceLabel || '月度账单'} (¥${formatMoney(d.totalAmount || 0)})`,
+        `已自动填入分类明细弹窗${escapeHtml(viaLabel)}，核对无误点击「保存月度账单」即可自动防重合成`
       );
       openDailyBillModal(null, d);
-      showToast('月度账单截图解析成功！');
+      showToast(`月度账单解析成功${viaLabel}！`);
     } catch (err) {
       const hint = window.location.protocol === 'file:'
-        ? '离线本地文件模式不支持云端 AI 识图，请在线上网址中使用'
-        : escapeHtml(err.message || '请换一张清晰的月账单统计图重试');
-      setDailyVisionState('idle', '月账单识别未完成', hint);
-      showToast('月账单识别失败，请查看提示');
+        ? '离线本地文件模式不支持账单解析，请通过本地服务或线上站点打开'
+        : escapeHtml(err.message || '请检查文件格式或换一张清晰的账单图重试');
+      setDailyVisionState('idle', '月账单解析未完成', hint);
+      showToast('月账单解析失败，请查看提示');
     } finally {
       uiState.isRecognizingDaily = false;
     }
@@ -2975,8 +3049,225 @@
     reader.readAsDataURL(file);
   }
 
-  // ---------- 预算与汇率弹窗 ----------
-  function openSettingsModal() {
+  // ---------- 本机 AI 引擎配置与套餐检测 ----------
+  async function fetchAiConfig(forceDetect = false) {
+    if (!uiState.localServerConnected) return null;
+    try {
+      const res = await fetch(forceDetect ? '/api/ai-detect' : '/api/ai-config', {
+        method: forceDetect ? 'POST' : 'GET',
+        cache: 'no-store'
+      });
+      if (!res.ok) return null;
+      const payload = await res.json();
+      if (!payload || !payload.ok || !payload.config) return null;
+      uiState.aiConfig = payload.config;
+      renderAiEnginePill();
+      const modal = document.getElementById('settingsModal');
+      if (modal && !modal.classList.contains('hidden')) {
+        renderAiSettingsPanel();
+      }
+      return payload.config;
+    } catch {
+      return null;
+    }
+  }
+
+  function renderAiEnginePill() {
+    const pill = document.getElementById('btnAiEngineQuick');
+    const dot = document.getElementById('aiEnginePillDot');
+    const text = document.getElementById('aiEnginePillText');
+    if (!pill || !dot || !text) return;
+
+    if (!uiState.localServerConnected) {
+      pill.classList.add('hidden');
+      return;
+    }
+
+    pill.classList.remove('hidden');
+    const cfg = uiState.aiConfig;
+    if (cfg?.effectiveProvider) {
+      dot.className = 'ai-engine-dot is-ready';
+      const shortLabel = cfg.effectiveProvider.id === 'gemini-api'
+        ? 'Gemini API'
+        : (cfg.detectedClis?.find(c => c.id === cfg.effectiveProvider.id)?.shortName || cfg.effectiveProvider.id);
+      text.textContent = `${shortLabel} · 切换`;
+    } else {
+      dot.className = 'ai-engine-dot is-warn';
+      text.textContent = '配置 AI 引擎';
+    }
+  }
+
+  function switchSettingsTab(tab) {
+    const target = tab === 'ai' && uiState.localServerConnected ? 'ai' : 'budget';
+    uiState.settingsTab = target;
+    document.querySelectorAll('#settingsTabBar [data-settings-tab]').forEach(btn => {
+      const active = btn.getAttribute('data-settings-tab') === target;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.getElementById('settingsTabBudget').classList.toggle('hidden', target !== 'budget');
+    document.getElementById('settingsTabAi').classList.toggle('hidden', target !== 'ai');
+  }
+
+  function updateAiModelPlaceholder(providerId) {
+    const modelInput = document.getElementById('settingAiModel');
+    if (!modelInput) return;
+    const cfg = uiState.aiConfig;
+    if (providerId === 'gemini-api') {
+      modelInput.placeholder = '留空默认 gemini-3.8-flash / gemini-flash-latest';
+      return;
+    }
+    const found = cfg?.detectedClis?.find(c => c.id === providerId);
+    modelInput.placeholder = found?.modelHint || '留空由所选引擎自动使用快速默认模型';
+  }
+
+  function renderAiSettingsPanel(preserveDraft = false) {
+    const cfg = uiState.aiConfig;
+    const dot = document.getElementById('aiStatusDot');
+    const effLabel = document.getElementById('aiEffectiveLabel');
+    const effHint = document.getElementById('aiEffectiveHint');
+    const grid = document.getElementById('aiProviderGrid');
+    const providerHidden = document.getElementById('settingAiProvider');
+    const keyInput = document.getElementById('settingGeminiApiKey');
+    const keyBadge = document.getElementById('aiKeyStatusBadge');
+    const clearBtn = document.getElementById('btnClearGeminiKey');
+    const baseUrlInput = document.getElementById('settingGeminiBaseUrl');
+    const modelInput = document.getElementById('settingAiModel');
+
+    if (!cfg) {
+      dot.className = 'ai-status-dot';
+      effLabel.textContent = '正在检测本机 AI 套餐…';
+      effHint.textContent = '正在扫描本机已安装的 AI CLI 与登录状态';
+      grid.innerHTML = '';
+      return;
+    }
+
+    if (cfg.effectiveProvider) {
+      dot.className = 'ai-status-dot is-ready';
+      effLabel.textContent = `当前生效：${cfg.effectiveProvider.label}`;
+      effHint.textContent = `已检测到 ${cfg.readyCliCount} 个已登录本机 CLI${cfg.hasGeminiApiKey ? ` · 已保存 Gemini Key (${cfg.geminiApiKeyPreview})` : ''}`;
+    } else {
+      dot.className = 'ai-status-dot is-warn';
+      effLabel.textContent = '当前未就绪：请登录本机 AI CLI 或填写 Gemini API Key';
+      effHint.textContent = '在下方填入 Gemini API Key，或选择已登录的本机 AI 套餐 CLI 即可免 Key 使用';
+    }
+
+    const selectedId = preserveDraft ? (providerHidden.value || cfg.aiProvider || 'auto') : (cfg.aiProvider || 'auto');
+    providerHidden.value = selectedId;
+
+    if (!preserveDraft) {
+      uiState.clearGeminiKeyPending = false;
+      keyInput.value = '';
+      keyInput.type = 'password';
+      document.getElementById('btnToggleGeminiKeyVis').textContent = '显示';
+      baseUrlInput.value = cfg.geminiBaseUrl || '';
+      modelInput.value = cfg.aiModel || '';
+    }
+
+    const hasKeyEffective = cfg.hasGeminiApiKey && !uiState.clearGeminiKeyPending;
+    if (hasKeyEffective) {
+      keyBadge.textContent = `已配置 ${cfg.geminiApiKeyPreview}`;
+      keyBadge.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+      keyInput.placeholder = `已保存 ${cfg.geminiApiKeyPreview}（留空保持不变，输入新值可覆盖）`;
+    } else if (uiState.clearGeminiKeyPending) {
+      keyBadge.textContent = '保存后将清除';
+      keyBadge.classList.remove('hidden');
+      clearBtn.classList.add('hidden');
+      keyInput.placeholder = '点击「保存设置」将清除原有密钥，或直接粘贴新密钥';
+    } else {
+      keyBadge.classList.add('hidden');
+      clearBtn.classList.add('hidden');
+      keyInput.placeholder = '粘贴你的 Gemini API Key（AIzaSy...）';
+    }
+
+    updateAiModelPlaceholder(selectedId);
+
+    const cards = [
+      {
+        id: 'auto',
+        name: '智能自动（推荐）',
+        stateClass: cfg.geminiApiReady || cfg.readyCliCount > 0 ? 'ready' : 'warn',
+        stateText: cfg.geminiApiReady || cfg.readyCliCount > 0 ? '就绪' : '待配置',
+        desc: '已填 Gemini Key 时优先走 API；未填 Key 时自动调用检测到的本机已登录 AI 套餐 CLI。',
+        tags: ['账单点评', '截图识图', '自动容灾'],
+        unavailable: false
+      },
+      ...(cfg.detectedClis || []).map(cli => ({
+        id: cli.id,
+        name: cli.shortName,
+        stateClass: cli.authenticated ? 'ready' : cli.installed ? 'warn' : 'off',
+        stateText: cli.authenticated ? '已登录' : cli.installed ? '未登录' : '未安装',
+        desc: `${cli.planLabel} · ${cli.statusText}`,
+        tags: [
+          '账单点评',
+          cli.capabilities?.nativeVision ? '原生截图识图' : '本地截图识图',
+          cli.accountLabel ? cli.accountLabel : ''
+        ].filter(Boolean),
+        unavailable: !cli.installed
+      })),
+      {
+        id: 'gemini-api',
+        name: 'Gemini API Key',
+        stateClass: cfg.geminiApiReady ? 'ready' : 'warn',
+        stateText: cfg.geminiApiReady ? '已配置' : '未填密钥',
+        desc: '使用下方填写的 Gemini API Key 或自定义中转地址直连调用，速度最快。',
+        tags: ['账单点评', '原生截图识图', '自定义中转'],
+        unavailable: false
+      }
+    ];
+
+    grid.innerHTML = cards.map(card => `
+      <button type="button" class="ai-provider-card${selectedId === card.id ? ' selected' : ''}${card.unavailable ? ' unavailable' : ''}" data-pick-ai-provider="${escapeHtml(card.id)}">
+        <div class="ai-provider-top">
+          <span class="ai-provider-name">${escapeHtml(card.name)}</span>
+          <span class="ai-provider-state ${card.stateClass}">${escapeHtml(card.stateText)}</span>
+        </div>
+        <div class="ai-provider-desc">${escapeHtml(card.desc)}</div>
+        <div class="ai-provider-tags">
+          ${card.tags.map(t => `<span class="ai-cap-tag">${escapeHtml(t)}</span>`).join('')}
+        </div>
+      </button>
+    `).join('');
+
+    grid.querySelectorAll('[data-pick-ai-provider]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const picked = btn.getAttribute('data-pick-ai-provider');
+        providerHidden.value = picked;
+        grid.querySelectorAll('[data-pick-ai-provider]').forEach(el => {
+          el.classList.toggle('selected', el.getAttribute('data-pick-ai-provider') === picked);
+        });
+        updateAiModelPlaceholder(picked);
+      });
+    });
+  }
+
+  async function persistAiSettingsFromForm() {
+    if (!uiState.localServerConnected) return null;
+    const payload = {
+      aiProvider: document.getElementById('settingAiProvider').value || 'auto',
+      aiModel: document.getElementById('settingAiModel').value.trim(),
+      geminiBaseUrl: document.getElementById('settingGeminiBaseUrl').value.trim(),
+      geminiApiKey: document.getElementById('settingGeminiApiKey').value.trim(),
+      clearGeminiApiKey: uiState.clearGeminiKeyPending && !document.getElementById('settingGeminiApiKey').value.trim()
+    };
+    const res = await fetch('/api/ai-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `保存 AI 配置失败 (${res.status})`);
+    }
+    uiState.aiConfig = data.config;
+    uiState.clearGeminiKeyPending = false;
+    renderAiEnginePill();
+    return data.config;
+  }
+
+  // ---------- 预算与汇率 / AI 设置弹窗 ----------
+  function openSettingsModal(defaultTab = 'budget') {
     document.getElementById('settingBudget').value = state.settings.monthlyBudget ?? 3500;
     document.getElementById('settingAlertDays').value = String(state.settings.alertDays || 14);
     document.getElementById('settingAutoSyncRates').checked = state.settings.autoSyncRates !== false;
@@ -2995,6 +3286,19 @@
           </div>
         `;
       }).join('');
+
+    const tabBar = document.getElementById('settingsTabBar');
+    if (uiState.localServerConnected) {
+      tabBar.classList.remove('hidden');
+      renderAiSettingsPanel(false);
+      if (!uiState.aiConfig) {
+        fetchAiConfig(false);
+      }
+      switchSettingsTab(defaultTab === 'ai' ? 'ai' : 'budget');
+    } else {
+      tabBar.classList.add('hidden');
+      switchSettingsTab('budget');
+    }
 
     openModal('settingsModal');
   }
@@ -3131,9 +3435,76 @@
 
     document.getElementById('btnAddSub').addEventListener('click', () => openSubModal());
     document.getElementById('btnScanScreenshot').addEventListener('click', () => openSubModal(null, true));
-    document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
-    document.getElementById('btnQuickBudget').addEventListener('click', openSettingsModal);
+    document.getElementById('btnOpenSettings').addEventListener('click', () => openSettingsModal('budget'));
+    document.getElementById('btnQuickBudget').addEventListener('click', () => openSettingsModal('budget'));
+    document.getElementById('btnAiEngineQuick').addEventListener('click', () => openSettingsModal('ai'));
     document.getElementById('btnOpenData').addEventListener('click', () => openModal('dataModal'));
+
+    document.querySelectorAll('#settingsTabBar [data-settings-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchSettingsTab(btn.getAttribute('data-settings-tab'));
+      });
+    });
+
+    document.getElementById('btnToggleGeminiKeyVis').addEventListener('click', () => {
+      const inp = document.getElementById('settingGeminiApiKey');
+      const btn = document.getElementById('btnToggleGeminiKeyVis');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? '隐藏' : '显示';
+    });
+
+    document.getElementById('btnClearGeminiKey').addEventListener('click', () => {
+      uiState.clearGeminiKeyPending = true;
+      document.getElementById('settingGeminiApiKey').value = '';
+      renderAiSettingsPanel(true);
+      showToast('已标记清除密钥，点击「保存设置」生效');
+    });
+
+    document.getElementById('btnDetectLocalAi').addEventListener('click', async () => {
+      const btn = document.getElementById('btnDetectLocalAi');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '检测中…';
+      try {
+        const cfg = await fetchAiConfig(true);
+        if (cfg) {
+          showToast(`检测完成：发现 ${cfg.readyCliCount} 个已登录本机 AI CLI`);
+        } else {
+          showToast('检测失败，请确认本地服务正常运行');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
+
+    document.getElementById('btnTestAiEngine').addEventListener('click', async () => {
+      const btn = document.getElementById('btnTestAiEngine');
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '测试中…';
+      try {
+        await persistAiSettingsFromForm();
+        renderAiSettingsPanel(false);
+        const res = await fetch('/api/ai-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `测试失败 (${res.status})`);
+        }
+        const sec = ((data.latencyMs || 0) / 1000).toFixed(1);
+        showToast(`连通成功！引擎：${data.providerLabel}（耗时 ${sec}s）`);
+      } catch (err) {
+        showToast(`连通测试失败：${err.message || err}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
 
     document.getElementById('btnNavAiReview').addEventListener('click', () => {
       if (uiState.activePage !== 'subs') {
@@ -3260,19 +3631,20 @@
     document.addEventListener('paste', e => {
       const items = e.clipboardData?.items;
       if (!items) return;
+      const subModalOpen = !document.getElementById('subModal').classList.contains('hidden');
       for (let i = 0; i < items.length; i++) {
+        if (items[i].kind !== 'file') continue;
+        const file = items[i].getAsFile();
+        if (!file) continue;
+        if (!subModalOpen && uiState.activePage === 'daily' && isSupportedMonthlyBillFile(file)) {
+          e.preventDefault();
+          recognizeMonthlyBillImage(file);
+          break;
+        }
         if (items[i].type.startsWith('image/')) {
-          const file = items[i].getAsFile();
-          if (file) {
-            e.preventDefault();
-            const subModalOpen = !document.getElementById('subModal').classList.contains('hidden');
-            if (!subModalOpen && uiState.activePage === 'daily') {
-              recognizeMonthlyBillImage(file);
-            } else {
-              recognizeScreenshotFile(file);
-            }
-            break;
-          }
+          e.preventDefault();
+          recognizeScreenshotFile(file);
+          break;
         }
       }
     });
@@ -3591,7 +3963,7 @@
       syncLiveExchangeRates(true);
     });
 
-    document.getElementById('settingsForm').addEventListener('submit', e => {
+    document.getElementById('settingsForm').addEventListener('submit', async e => {
       e.preventDefault();
       state.settings.monthlyBudget = Math.max(0, parseFloat(document.getElementById('settingBudget').value) || 0);
       state.settings.alertDays = Number(document.getElementById('settingAlertDays').value) || 14;
@@ -3604,9 +3976,19 @@
       });
 
       saveState();
+
+      if (uiState.localServerConnected) {
+        try {
+          await persistAiSettingsFromForm();
+        } catch (err) {
+          showToast(err.message || 'AI 配置保存失败');
+          return;
+        }
+      }
+
       closeModal('settingsModal');
       renderAll();
-      showToast('预算与汇率设置已更新');
+      showToast(uiState.localServerConnected ? '预算、汇率与 AI 配置已保存' : '预算与汇率设置已更新');
     });
 
     document.getElementById('btnExportJson').addEventListener('click', exportJsonBackup);

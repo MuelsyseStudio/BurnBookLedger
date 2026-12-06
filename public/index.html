@@ -41,9 +41,9 @@
       </div>
 
       <div class="nav-actions">
-        <button type="button" class="btn btn-ghost" id="btnOpenSettings" title="预算与多币种汇率设置">
+        <button type="button" class="btn btn-ghost" id="btnOpenSettings" title="预算、多币种汇率与 AI 引擎配置">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>预算与汇率</span>
+          <span>设置与 AI</span>
         </button>
 
         <button type="button" class="btn btn-ghost" id="btnOpenData" title="导入导出与备份">
@@ -182,6 +182,10 @@
         </div>
 
         <div class="persona-controls">
+          <button type="button" class="btn btn-xs btn-ghost ai-engine-pill hidden" id="btnAiEngineQuick" title="点击配置本机 AI 套餐 CLI 或 Gemini API Key">
+            <span class="ai-engine-dot" id="aiEnginePillDot"></span>
+            <span id="aiEnginePillText">配置 AI</span>
+          </button>
           <div class="segmented-control" id="aiReviewModeTabs" role="tablist">
             <button type="button" class="seg-btn active" data-review-mode="insight" role="tab" aria-selected="true">深度画像</button>
             <button type="button" class="seg-btn" data-review-mode="roast" role="tab" aria-selected="false">毒舌锐评</button>
@@ -434,23 +438,23 @@
             <div class="panel-header">
               <div>
                 <h2 class="panel-title">月度日常账单导入仓</h2>
-                <p class="panel-desc">平时无需逐笔记碎账，月底截一张微信 + 支付宝月度统计图即可合成全月总账</p>
+                <p class="panel-desc">支持上传微信 / 支付宝月度统计截图，或直接导入账单文件（CSV / Excel / PDF / TXT）自动汇总总账</p>
               </div>
             </div>
 
             <div class="ai-vision-box" id="dailyVisionDropzone" style="margin-bottom: 16px;">
               <div class="ai-vision-left">
                 <div class="ai-vision-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg>
                 </div>
                 <div class="ai-vision-text">
-                  <strong id="dailyVisionTitle">粘贴微信 / 支付宝月账单统计图</strong>
-                  <span id="dailyVisionStatus">拖入图片或直接在本页按 <kbd>Ctrl+V</kbd> 粘贴截图，AI 自动提取各分类消费并关联防重</span>
+                  <strong id="dailyVisionTitle">导入微信 / 支付宝月账单（图片或文件）</strong>
+                  <span id="dailyVisionStatus">拖入图片或 CSV / Excel(.xlsx) / PDF / TXT 文件，也可按 <kbd>Ctrl+V</kbd> 粘贴，自动汇总分类并防重</span>
                 </div>
               </div>
               <label class="btn btn-xs btn-ai-outline">
-                <span>选择月账单图</span>
-                <input type="file" id="inputMonthlyBillFile" accept="image/*" hidden />
+                <span>选择图片 / 文件</span>
+                <input type="file" id="inputMonthlyBillFile" accept="image/*,.csv,.xlsx,.xls,.pdf,.txt,.tsv,.json,.md" hidden />
               </label>
             </div>
 
@@ -660,13 +664,13 @@
     </div>
   </div>
 
-  <!-- 弹窗 2：预算与多币种汇率设置 -->
+  <!-- 弹窗 2：预算、汇率与 AI 引擎配置 -->
   <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal-dialog">
+    <div class="modal-dialog settings-modal-dialog">
       <div class="modal-header">
         <div>
-          <h3 class="modal-title" id="settingsModalTitle">预算与汇率设置</h3>
-          <p class="modal-subtitle">外币订阅将按以下汇率折算为人民币 (CNY) 进行汇总统计</p>
+          <h3 class="modal-title" id="settingsModalTitle">设置与 AI 配置</h3>
+          <p class="modal-subtitle">管理月度预算、外币汇率，以及本机 AI 套餐 CLI 与 Gemini API 密钥</p>
         </div>
         <button type="button" class="btn btn-icon modal-close" data-close-modal="settingsModal" aria-label="关闭">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -674,46 +678,104 @@
       </div>
 
       <form id="settingsForm" class="modal-body">
-        <div class="form-grid-2">
-          <div class="form-field">
-            <label for="settingBudget">每月订阅预算上限 (¥ CNY)</label>
-            <input type="number" id="settingBudget" min="0" step="100" placeholder="3500" />
-            <small class="field-hint">设为 0 则不显示超支预警</small>
+        <div class="settings-tabs hidden" id="settingsTabBar" role="tablist" aria-label="设置分类">
+          <button type="button" class="settings-tab-btn active" data-settings-tab="budget" role="tab" aria-selected="true">预算与汇率</button>
+          <button type="button" class="settings-tab-btn" data-settings-tab="ai" role="tab" aria-selected="false">AI 引擎与本地套餐</button>
+        </div>
+
+        <div id="settingsTabBudget" class="settings-tab-pane">
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="settingBudget">每月订阅预算上限 (¥ CNY)</label>
+              <input type="number" id="settingBudget" min="0" step="100" placeholder="3500" />
+              <small class="field-hint">设为 0 则不显示超支预警</small>
+            </div>
+
+            <div class="form-field">
+              <label for="settingAlertDays">临近续费提醒天数</label>
+              <select id="settingAlertDays">
+                <option value="7">提前 7 天提醒</option>
+                <option value="14">提前 14 天提醒</option>
+                <option value="30">提前 30 天提醒</option>
+              </select>
+              <small class="field-hint">控制右上角预警卡片统计范围</small>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label for="settingAlertDays">临近续费提醒天数</label>
-            <select id="settingAlertDays">
-              <option value="7">提前 7 天提醒</option>
-              <option value="14">提前 14 天提醒</option>
-              <option value="30">提前 30 天提醒</option>
-            </select>
-            <small class="field-hint">控制右上角预警卡片统计范围</small>
+          <div class="form-divider"></div>
+
+          <div class="toggle-row">
+            <label class="switch-label" for="settingAutoSyncRates">
+              <input type="checkbox" id="settingAutoSyncRates" checked />
+              <span class="switch-slider"></span>
+              <span class="switch-text">
+                <strong>自动同步国际实时汇率 (每 6 小时自动更新)</strong>
+                <small id="liveRateStatusText">连接全球外汇中间价接口自动更新，如手动修改汇率可关闭此开关锁定自定义值</small>
+              </span>
+            </label>
+          </div>
+
+          <div class="rates-header">
+            <span class="form-label-sm">外币折算人民币汇率 (1 外币 = ? CNY)</span>
+            <button type="button" class="btn btn-xs btn-ai-outline" id="btnFetchLiveRates">立即同步实时汇率</button>
+          </div>
+          <div class="rates-grid" id="ratesGrid"></div>
+        </div>
+
+        <div id="settingsTabAi" class="settings-tab-pane hidden">
+          <div class="ai-status-banner" id="aiStatusBanner">
+            <div class="ai-status-main">
+              <span class="ai-status-dot" id="aiStatusDot"></span>
+              <div>
+                <div class="ai-status-title" id="aiEffectiveLabel">正在检测本机 AI 套餐…</div>
+                <div class="ai-status-sub" id="aiEffectiveHint">支持自动调用已登录的本机 CLI 套餐，或直接配置 Gemini API Key</div>
+              </div>
+            </div>
+            <div class="ai-status-actions">
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDetectLocalAi">重新检测</button>
+              <button type="button" class="btn btn-xs btn-ai-outline" id="btnTestAiEngine">测试连通</button>
+            </div>
+          </div>
+
+          <div class="ai-section-head">
+            <span class="form-label-sm">选择 AI 引擎（支持免 Key 直接调用本机已登录 AI 套餐 CLI）</span>
+          </div>
+          <input type="hidden" id="settingAiProvider" value="auto" />
+          <div class="ai-provider-grid" id="aiProviderGrid"></div>
+
+          <div class="form-divider"></div>
+
+          <div class="ai-key-box">
+            <div class="form-field">
+              <div class="field-label-row">
+                <label for="settingGeminiApiKey">Gemini API Key（网页直填，留空保持原配置）</label>
+                <span class="ai-key-badge hidden" id="aiKeyStatusBadge">已配置</span>
+              </div>
+              <div class="input-with-actions">
+                <input type="password" id="settingGeminiApiKey" autocomplete="off" placeholder="粘贴你的 Gemini API Key（AIzaSy...）" />
+                <button type="button" class="btn btn-xs btn-ghost" id="btnToggleGeminiKeyVis" title="显示/隐藏密钥">显示</button>
+                <button type="button" class="btn btn-xs btn-outline-danger hidden" id="btnClearGeminiKey" title="清除已保存的 Gemini API Key">清除</button>
+              </div>
+              <small class="field-hint">无 API Key 时选择「智能自动」或任意已登录本机 CLI 即可直接使用，无需填写</small>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-field">
+                <label for="settingGeminiBaseUrl">自定义中转 Base URL（可选）</label>
+                <input type="text" id="settingGeminiBaseUrl" autocomplete="off" placeholder="留空使用官方地址，如 https://..." />
+              </div>
+              <div class="form-field">
+                <label for="settingAiModel">指定模型名（可选）</label>
+                <input type="text" id="settingAiModel" autocomplete="off" placeholder="留空由所选引擎自动使用快速默认模型" />
+              </div>
+            </div>
+            <small class="field-hint">所有密钥与偏好仅保存在本机 <code>~/.subledger/config.json</code>，保存后立即生效，无需重启服务。</small>
           </div>
         </div>
-
-        <div class="form-divider"></div>
-
-        <div class="toggle-row">
-          <label class="switch-label" for="settingAutoSyncRates">
-            <input type="checkbox" id="settingAutoSyncRates" checked />
-            <span class="switch-slider"></span>
-            <span class="switch-text">
-              <strong>自动同步国际实时汇率 (每 6 小时自动更新)</strong>
-              <small id="liveRateStatusText">连接全球外汇中间价接口自动更新，如手动修改汇率可关闭此开关锁定自定义值</small>
-            </span>
-          </label>
-        </div>
-
-        <div class="rates-header">
-          <span class="form-label-sm">外币折算人民币汇率 (1 外币 = ? CNY)</span>
-          <button type="button" class="btn btn-xs btn-ai-outline" id="btnFetchLiveRates">立即同步实时汇率</button>
-        </div>
-        <div class="rates-grid" id="ratesGrid"></div>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close-modal="settingsModal">取消</button>
-          <button type="submit" class="btn btn-primary">保存设置</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveSettings">保存设置</button>
         </div>
       </form>
     </div>

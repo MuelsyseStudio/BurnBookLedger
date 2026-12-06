@@ -19,6 +19,15 @@ JSON 字段规范如下：
   "note": "简短备注（如套餐档位 Pro 200、含增值税、联合会员等信息，控制在 25 字以内）"
 }`;
 
+export function buildParseScreenshotPrompt({ today } = {}) {
+  return {
+    systemPrompt: SYSTEM_INSTRUCTION,
+    userPrompt: `当前参考日期为 ${today || '2026-11-16'}（如果截图中的年份写成两位数如“27年12月22日”，对应 2027-12-22；若只有月日如“12月12日续费”，结合当前日期推断合理的年份）。请识别这张订阅截图并返回 JSON。`,
+    temperature: 0.1,
+    preferredGeminiModels: ['gemini-flash-latest', 'gemini-3.8-flash']
+  };
+}
+
 export default async (req) => {
   if (req.method !== 'POST') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
@@ -43,7 +52,7 @@ export default async (req) => {
 
   if (!process.env.GEMINI_API_KEY && !process.env.GOOGLE_GEMINI_BASE_URL) {
     return Response.json(
-      { error: '未配置 AI 识图密钥。本地运行请在终端执行：subledger config --gemini-key <你的_GEMINI_API_KEY>' },
+      { error: '未配置 AI 识图密钥。请在网页右上角「设置与 AI」中填入 Gemini API Key 或选择本机 AI CLI。' },
       { status: 503 }
     );
   }
@@ -51,9 +60,9 @@ export default async (req) => {
   const ai = new GoogleGenAI(
     process.env.GEMINI_API_KEY ? { apiKey: process.env.GEMINI_API_KEY } : {}
   );
-  const userPrompt = `当前参考日期为 ${today || '2026-11-16'}（如果截图中的年份写成两位数如“27年12月22日”，对应 2027-12-22；若只有月日如“12月12日续费”，结合当前日期推断合理的年份）。请识别这张订阅截图并返回 JSON。`;
+  const { systemPrompt, userPrompt, temperature, preferredGeminiModels } = buildParseScreenshotPrompt({ today });
 
-  const modelsToTry = ['gemini-flash-latest', 'gemini-3.8-flash'];
+  const modelsToTry = preferredGeminiModels;
   let lastErr = null;
 
   for (const modelName of modelsToTry) {
@@ -70,13 +79,13 @@ export default async (req) => {
                   data: imageBase64
                 }
               },
-              { text: `${SYSTEM_INSTRUCTION}\n\n${userPrompt}` }
+              { text: `${systemPrompt}\n\n${userPrompt}` }
             ]
           }
         ],
         config: {
           responseMimeType: 'application/json',
-          temperature: 0.1
+          temperature
         }
       });
 

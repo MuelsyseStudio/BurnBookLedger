@@ -53,6 +53,11 @@ export function loadDotEnv() {
   }
 }
 
+let lastSyncedEnv = {
+  geminiApiKey: null,
+  geminiBaseUrl: null
+};
+
 export function loadAppConfig() {
   loadDotEnv();
   const { configFile } = getStorePaths();
@@ -60,7 +65,9 @@ export function loadAppConfig() {
     port: Number(process.env.SUBLEDGER_PORT || process.env.PORT) || 4780,
     host: process.env.SUBLEDGER_HOST || '127.0.0.1',
     geminiApiKey: '',
-    geminiBaseUrl: ''
+    geminiBaseUrl: '',
+    aiProvider: 'auto',
+    aiModel: ''
   };
 
   let saved = {};
@@ -74,12 +81,32 @@ export function loadAppConfig() {
 
   const merged = { ...defaults, ...saved };
   if (process.env.SUBLEDGER_PORT) merged.port = Number(process.env.SUBLEDGER_PORT) || 4780;
-  if (merged.geminiApiKey && !process.env.GEMINI_API_KEY) {
-    process.env.GEMINI_API_KEY = merged.geminiApiKey;
+  merged.geminiApiKey = String(merged.geminiApiKey || '').trim();
+  merged.geminiBaseUrl = String(merged.geminiBaseUrl || '').trim();
+  merged.aiProvider = String(merged.aiProvider || 'auto').trim() || 'auto';
+  merged.aiModel = String(merged.aiModel || '').trim();
+
+  // Keep process.env synchronized when config.json sets, updates, or clears credentials
+  if (merged.geminiApiKey) {
+    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === lastSyncedEnv.geminiApiKey) {
+      process.env.GEMINI_API_KEY = merged.geminiApiKey;
+      lastSyncedEnv.geminiApiKey = merged.geminiApiKey;
+    }
+  } else if (lastSyncedEnv.geminiApiKey && process.env.GEMINI_API_KEY === lastSyncedEnv.geminiApiKey) {
+    delete process.env.GEMINI_API_KEY;
+    lastSyncedEnv.geminiApiKey = null;
   }
-  if (merged.geminiBaseUrl && !process.env.GOOGLE_GEMINI_BASE_URL) {
-    process.env.GOOGLE_GEMINI_BASE_URL = merged.geminiBaseUrl;
+
+  if (merged.geminiBaseUrl) {
+    if (!process.env.GOOGLE_GEMINI_BASE_URL || process.env.GOOGLE_GEMINI_BASE_URL === lastSyncedEnv.geminiBaseUrl) {
+      process.env.GOOGLE_GEMINI_BASE_URL = merged.geminiBaseUrl;
+      lastSyncedEnv.geminiBaseUrl = merged.geminiBaseUrl;
+    }
+  } else if (lastSyncedEnv.geminiBaseUrl && process.env.GOOGLE_GEMINI_BASE_URL === lastSyncedEnv.geminiBaseUrl) {
+    delete process.env.GOOGLE_GEMINI_BASE_URL;
+    lastSyncedEnv.geminiBaseUrl = null;
   }
+
   return merged;
 }
 

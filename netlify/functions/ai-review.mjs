@@ -18,6 +18,27 @@ const BASE_SCHEMA_PROMPT = `你是一位兼具幽默感、网感与敏锐洞察�
   "savingTip": "35~65字，给出1条真正接地气、针对这份具体账单的回血或防反薅建议（如功能重叠评估、优惠恢复原价提醒等）。"
 }`;
 
+export function buildAiReviewPrompt({ items, summaryStats, mode = 'insight' }) {
+  const tonePrompt = mode === 'roast'
+    ? `【点评风格：🔥 毒舌锐评 / 幽默吐槽模式】
+请用脱口秀般风趣犀利、有网感、懂科技又懂二次元/数字生活老玩家的口吻来吐槽这份账单（比如调侃算力过剩、一边省钱跨区一边豪掷千金、精神食粮与赛博打工的反差萌等），好玩扎心但保持友善讨喜！`
+    : `【点评风格：✨ 深度画像 / 温暖洞察模式】
+请用懂行、敏锐又温暖的数字生活买手与私人财务顾问口吻，精准勾勒出这位订阅者的工作生活状态、审美偏好与消费智慧，既提供情绪价值又给出专业干货建议。`;
+
+  const userPayloadText = `用户当前订阅汇总：
+- 生效周期订阅数：${summaryStats?.activeCount ?? items.length} 项
+- 折合月均总开销：¥${summaryStats?.monthlyTotal ?? '0'} / 月（年化约 ¥${summaryStats?.yearlyTotal ?? '0'} / 年）
+- 订阅明细列表：
+${items.map((it, i) => `${i + 1}. 【${it.name}】分类:${it.category} | 账单:${it.spec} | 折合月均:¥${it.monthlyCny} | 标签:${it.region || '常规'} | 备注:${it.note || '无'}`).join('\n')}`;
+
+  return {
+    systemPrompt: BASE_SCHEMA_PROMPT,
+    userPrompt: `${tonePrompt}\n\n${userPayloadText}`,
+    temperature: mode === 'roast' ? 0.85 : 0.7,
+    preferredGeminiModels: ['gemini-3.8-flash', 'gemini-flash-latest']
+  };
+}
+
 export default async (req) => {
   if (req.method !== 'POST') {
     return Response.json({ error: 'Method not allowed' }, { status: 405 });
@@ -37,37 +58,27 @@ export default async (req) => {
 
   if (!process.env.GEMINI_API_KEY && !process.env.GOOGLE_GEMINI_BASE_URL) {
     return Response.json(
-      { error: '未配置 AI 点评密钥。本地运行请在终端执行：subledger config --gemini-key <你的_GEMINI_API_KEY>' },
+      { error: '未配置 AI 点评密钥。请在网页右上角「设置与 AI」中填入 Gemini API Key 或选择本机 AI CLI。' },
       { status: 503 }
     );
   }
 
-  const tonePrompt = mode === 'roast'
-    ? `【点评风格：🔥 毒舌锐评 / 幽默吐槽模式】
-请用脱口秀般风趣犀利、有网感、懂科技又懂二次元/数字生活老玩家的口吻来吐槽这份账单（比如调侃算力过剩、一边省钱跨区一边豪掷千金、精神食粮与赛博打工的反差萌等），好玩扎心但保持友善讨喜！`
-    : `【点评风格：✨ 深度画像 / 温暖洞察模式】
-请用懂行、敏锐又温暖的数字生活买手与私人财务顾问口吻，精准勾勒出这位订阅者的工作生活状态、审美偏好与消费智慧，既提供情绪价值又给出专业干货建议。`;
-
-  const userPayloadText = `用户当前订阅汇总：
-- 生效周期订阅数：${summaryStats?.activeCount ?? items.length} 项
-- 折合月均总开销：¥${summaryStats?.monthlyTotal ?? '0'} / 月（年化约 ¥${summaryStats?.yearlyTotal ?? '0'} / 年）
-- 订阅明细列表：
-${items.map((it, i) => `${i + 1}. 【${it.name}】分类:${it.category} | 账单:${it.spec} | 折合月均:¥${it.monthlyCny} | 标签:${it.region || '常规'} | 备注:${it.note || '无'}`).join('\n')}`;
+  const { systemPrompt, userPrompt, temperature, preferredGeminiModels } = buildAiReviewPrompt({ items, summaryStats, mode });
 
   const ai = new GoogleGenAI(
     process.env.GEMINI_API_KEY ? { apiKey: process.env.GEMINI_API_KEY } : {}
   );
-  const modelsToTry = ['gemini-3.8-flash', 'gemini-flash-latest'];
+  const modelsToTry = preferredGeminiModels;
   let lastErr = null;
 
   for (const modelName of modelsToTry) {
     try {
       const result = await ai.models.generateContent({
         model: modelName,
-        contents: `${BASE_SCHEMA_PROMPT}\n\n${tonePrompt}\n\n${userPayloadText}`,
+        contents: `${systemPrompt}\n\n${userPrompt}`,
         config: {
           responseMimeType: 'application/json',
-          temperature: mode === 'roast' ? 0.85 : 0.7
+          temperature
         }
       });
 

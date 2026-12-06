@@ -24,6 +24,7 @@ import {
   getMonthEvents
 } from '../src/metrics.mjs';
 import { startServer } from '../src/server.mjs';
+import { getAiRuntimeStatus, VALID_AI_PROVIDERS } from '../src/ai-engine.mjs';
 import liveRatesFn from '../netlify/functions/live-rates.mjs';
 
 const PKG = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8'));
@@ -376,10 +377,15 @@ async function cmdStats() {
   const budget = Number(state.settings?.monthlyBudget) || 0;
   const budgetPct = budget > 0 ? ((monthlyTotal / budget) * 100).toFixed(1) : null;
 
+  const aiStatus = getAiRuntimeStatus();
+  const aiLine = aiStatus.effectiveProvider
+    ? c.green(aiStatus.effectiveProvider.label)
+    : c.yellow('未配置 (可在网页「设置与 AI」配置，或运行 subledger config --gemini-key <KEY>)');
+
   console.log(`\n${c.bold('📊 SubLedger · 订阅与开销总览')}  ${c.dim(`(${formatDateISO(today)})`)}`);
   console.log(c.dim('─'.repeat(64)));
   console.log(`  服务状态  : ${health ? c.green(`运行中 (http://${health.host}:${health.port}, PID ${health.pid})`) : c.dim('未在后台启动 (运行 subledger 一键开启)')}`);
-  console.log(`  AI 识图键 : ${(cfg.geminiApiKey || process.env.GEMINI_API_KEY) ? c.green('已配置 GEMINI_API_KEY') : c.yellow('未配置 (运行 subledger config --gemini-key <KEY>)')}`);
+  console.log(`  AI 引擎   : ${aiLine}`);
   console.log(`  数据路径  : ${c.dim(dataFile)}`);
   console.log(c.dim('─'.repeat(64)));
   console.log(`  月均总开销: ${c.bold(c.cyan(`¥${fmtMoney(monthlyTotal)} / 月`))}  ${budgetPct ? c.dim(`(月预算 ¥${fmtMoney(budget, 0)} 的 ${budgetPct}%)`) : ''}`);
@@ -669,6 +675,17 @@ function cmdConfig(flags) {
   if (flags['gemini-base-url'] !== undefined) {
     updates.geminiBaseUrl = String(flags['gemini-base-url']).trim();
   }
+  if (flags.provider !== undefined) {
+    const prov = String(flags.provider).trim();
+    if (!VALID_AI_PROVIDERS.includes(prov)) {
+      console.error(`${c.red('✗')} 无效引擎 "${prov}"，可选值：${VALID_AI_PROVIDERS.join(' | ')}`);
+      process.exit(1);
+    }
+    updates.aiProvider = prov;
+  }
+  if (flags.model !== undefined) {
+    updates.aiModel = String(flags.model).trim();
+  }
   if (flags.port !== undefined) {
     updates.port = Number(flags.port) || 4780;
   }
@@ -678,6 +695,7 @@ function cmdConfig(flags) {
 
   const { configFile, dataFile } = getStorePaths();
   const next = Object.keys(updates).length > 0 ? saveAppConfig(updates) : loadAppConfig();
+  const aiStatus = getAiRuntimeStatus({ forceDetect: true });
   const maskedKey = next.geminiApiKey
     ? `${next.geminiApiKey.slice(0, 6)}...${next.geminiApiKey.slice(-4)}`
     : '(未设置)';
@@ -686,7 +704,14 @@ function cmdConfig(flags) {
   console.log(`  配置文件 : ${c.dim(configFile)}`);
   console.log(`  账本文件 : ${c.dim(dataFile)}`);
   console.log(`  默认监听 : http://${next.host}:${next.port}`);
+  console.log(`  AI 模式  : ${c.cyan(aiStatus.aiProvider)} ${aiStatus.aiModel ? c.dim(`(模型: ${aiStatus.aiModel})`) : ''}`);
+  console.log(`  生效引擎 : ${aiStatus.effectiveProvider ? c.green(aiStatus.effectiveProvider.label) : c.yellow('(未就绪)')}`);
   console.log(`  Gemini 键: ${next.geminiApiKey ? c.green(maskedKey) : c.yellow(maskedKey)}`);
+  console.log(`  本机 CLI :`);
+  aiStatus.detectedClis.forEach(cli => {
+    const icon = cli.authenticated ? c.green('●') : cli.installed ? c.yellow('◐') : c.dim('○');
+    console.log(`    ${icon} ${padEndDisplay(cli.id, 11)} ${cli.statusText}`);
+  });
   if (Object.keys(updates).length > 0) {
     console.log(`\n${c.green('✓')} 配置已保存（如后台服务运行中，新请求将立即生效）。\n`);
   } else {
@@ -715,7 +740,7 @@ ${c.bold('终端极速查账与记账：')}
 ${c.bold('备份与本地配置：')}
   ${c.cyan('subledger export')} [--csv] [路径]  导出完整 JSON 备份或 Excel 兼容 CSV 表格
   ${c.cyan('subledger import')} <备份.json>     从备份文件导入订阅与日常月账单记录
-  ${c.cyan('subledger config')} [选项]          查看或设置本地配置 (--gemini-key <KEY> --port <PORT>)
+  ${c.cyan('subledger config')} [选项]          查看或设置本地配置 (--provider <auto|codex|cursor|agy|claude|gemini-cli|gemini-api> --gemini-key <KEY>)
 `);
 }
 
