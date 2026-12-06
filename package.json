@@ -1,14 +1,16 @@
 {
-  "name": "subledger",
+  "name": "burnbook-ledger",
   "version": "1.4.0",
-  "description": "Personal software subscription, game top-up amortization & monthly ledger manager (Web UI + CLI)",
+  "description": "BurnBookLedger — Local-first subscription, cross-region FX, gacha top-up amortization & monthly spend ledger with AI bill roast (Web UI + CLI)",
   "type": "module",
+  "homepage": "https://github.com/MuelsyseStudio/BurnBookLedger",
   "bin": {
+    "burnbook": "./bin/subledger.mjs",
     "subledger": "./bin/subledger.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/MuelsyseStudio/subledger.git"
+    "url": "https://github.com/MuelsyseStudio/BurnBookLedger.git"
   },
   "scripts": {
     "start": "node ./bin/subledger.mjs open",
@@ -18,8 +20,12 @@
     "ls": "node ./bin/subledger.mjs ls"
   },
   "keywords": [
-    "subscription-manager",
+    "subscription-tracker",
     "personal-finance",
+    "expense-tracker",
+    "local-first",
+    "multi-currency",
+    "ai-roast",
     "cli",
     "ledger",
     "gemini-vision"

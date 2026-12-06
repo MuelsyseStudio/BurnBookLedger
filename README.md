@@ -1,13 +1,13 @@
-# SubLedger · 订阅与日常总账管家 (Local Web + CLI)
+# BurnBookLedger · 订阅、氪金均摊与毒舌月度总账管家 (Local Web + CLI)
 
-**SubLedger** 是一款支持**本地一键部署 + CLI 终端极速调取**的个人数字订阅、游戏氪金均摊与月度日常总账管理工具。本地运行时，网页端与 `subledger` 命令行实时共享本机私有账本（`~/.subledger/data.json`），无需登录、零隐私上云；同时也完美兼容 Netlify 无服务器一键部署。
+**BurnBookLedger**（原 SubLedger）是一款支持**本地一键部署 + CLI 终端极速调取**的个人数字订阅、跨区汇率换算、游戏氪金均摊、月度日常总账与 AI 毒舌锐评管理工具。本地运行时，网页端与 `burnbook` / `subledger` 命令行实时共享本机私有账本（`~/.subledger/data.json`），无需登录、零隐私上云；同时也完美兼容 Netlify 无服务器一键部署。
 
 ---
 
 ## 核心特性
 
-1. **CLI 一键唤起与终端极速查账 (`subledger`)**
-   - 任意终端输入 `subledger` 即可自动在后台启动本地服务（若端口占用自动顺延）并打开可视化面板。
+1. **CLI 一键唤起与终端极速查账 (`burnbook` / `subledger`)**
+   - 任意终端输入 `burnbook`（或兼容命令 `subledger`）即可自动在后台启动本地服务（若端口占用自动顺延）并打开可视化面板。
    - 无需打开浏览器，在命令行直接运行 `subledger stats` / `subledger ls` 查看月均与年化开销、近 14 天续费预警，或用 `subledger add` / `subledger topup` 一键记账。
 2. **多币种实时汇率与首期/原价双轨核算**
    - 内置 `CNY`、`USD`、`PHP`、`HKD`、`JPY`、`EUR`、`GBP`、`SGD`、`TWD`、`TRY`、`INR` 等多币种实时外汇中间价同步（支持跨区如菲律宾区、美区、土区折算）。
@@ -27,21 +27,21 @@
 
 ```bash
 # 1. 克隆仓库并安装依赖
-git clone https://github.com/MuelsyseStudio/subledger.git
-cd subledger
+git clone https://github.com/MuelsyseStudio/BurnBookLedger.git
+cd BurnBookLedger
 npm install
 
-# 2. 全局链接 CLI 命令（此后在任意终端目录均可直接输入 subledger）
+# 2. 全局链接 CLI 命令（此后在任意终端目录均可直接输入 burnbook 或 subledger）
 npm link
 
 # 3. 一键后台启动服务并打开浏览器面板（默认 http://127.0.0.1:4780）
-subledger
+burnbook
 ```
 
 也可以免克隆直接通过 `npx` 运行：
 
 ```bash
-npx github:MuelsyseStudio/subledger
+npx github:MuelsyseStudio/BurnBookLedger
 ```
 
 ---
@@ -66,7 +66,7 @@ npx github:MuelsyseStudio/subledger
 
 ## 开启本地 AI 识图、文件解析与账单点评（可选）
 
-SubLedger 本地运行时提供两种免折腾的 AI 接入方式，**均可在网页右上角「设置与 AI → AI 引擎与本地套餐」中直接可视化配置并一键测试连通**（保存到 `~/.subledger/config.json`，无需重启服务）：
+BurnBookLedger 本地运行时提供两种免折腾的 AI 接入方式，**均可在网页右上角「设置与 AI → AI 引擎与本地套餐」中直接可视化配置并一键测试连通**（保存到 `~/.subledger/config.json`，无需重启服务）：
 
 1. **自动使用本机已登录 AI 套餐 CLI（默认 `auto` 模式，免填 API Key）**：
    - 自动探测本机已安装且登录的 `Codex CLI`（ChatGPT 套餐，支持原生 `-i` 截图识图）、`Cursor Agent CLI`、`Claude Code CLI`、`Gemini CLI`、`Antigravity CLI (agy)`，未填写 API Key 时自动调用可用 CLI。
@@ -91,7 +91,7 @@ SubLedger 本地运行时提供两种免折腾的 AI 接入方式，**均可在�
 ## 目录结构
 
 ```text
-subledger/
+BurnBookLedger/
 ├── bin/
 │   └── subledger.mjs          # CLI 命令行入口（守护进程管理、终端看板、快捷录入）
 ├── src/
