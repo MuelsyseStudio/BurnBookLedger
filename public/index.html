@@ -3,209 +3,184 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SubLedger · 软件订阅开销管家</title>
+  <title>BurnBookLedger · 订阅与日常账本</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230F172A'/><path d='M9 11h14M9 16h10M9 21h6' stroke='%2310B981' stroke-width='2.5' stroke-linecap='round'/><circle cx='22' cy='21' r='3' fill='%2338BDF8'/></svg>" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- 顶部导航栏 -->
-    <header class="top-nav">
-      <div class="brand-group">
-        <div class="brand-logo" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/>
-            <path d="M3 9.5H21" stroke="currentColor" stroke-width="2"/>
-            <path d="M7.5 14.5H12.5" stroke="#10B981" stroke-width="2.2" stroke-linecap="round"/>
-            <circle cx="16.5" cy="14.5" r="1.5" fill="#10B981"/>
-          </svg>
-        </div>
-        <div>
-          <div class="brand-title-row">
-            <h1 class="brand-title">SubLedger</h1>
-            <span class="brand-badge">订阅账本</span>
-          </div>
-          <p class="brand-subtitle">追踪每一笔软件订阅、AI 截图识图录入、多币种折算与续费预警</p>
-        </div>
-      </div>
-
-      <div class="page-switcher" id="appPageTabs" role="tablist" aria-label="主界面切换">
+    <header class="ledger-header">
+      <h1 class="ledger-brand"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="12" fill="#103439"/><path d="M11 29V12.5L15 10l4 2.5 4-2.5 4.5 2.5V29l-4-2-4.5 2.5-4-2.5-4 2Z" stroke="#8AF2D2" stroke-width="2.3" stroke-linejoin="round"/><path d="M16 17h7m-7 5h4" stroke="white" stroke-width="2.2" stroke-linecap="round"/><path d="m29 4 1.6 4.5L35 10l-4.4 1.6L29 16l-1.6-4.4L23 10l4.4-1.5L29 4Z" fill="#ffbe64"/></svg><span>BurnBook<span>Ledger</span></span></h1>
+      <div class="page-switcher" id="appPageTabs" role="tablist" aria-label="账本导航">
         <button type="button" class="page-tab active" data-app-page="subs" role="tab" aria-selected="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          <span>订阅与氪金账本</span>
+          <span>订阅账本</span>
         </button>
         <button type="button" class="page-tab" data-app-page="daily" role="tab" aria-selected="false">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-          <span>月度日常总账</span>
+          <span>日常总账</span>
+        </button>
+        <button type="button" class="page-tab" data-app-page="analysis" role="tab" aria-selected="false">
+          <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V4M16 19v-6M22 19H2"/></svg><span>支出分析</span>
         </button>
       </div>
-
-      <div class="nav-actions">
-        <button type="button" class="btn btn-ghost" id="btnOpenSettings" title="预算、多币种汇率与 AI 引擎配置">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>设置与 AI</span>
-        </button>
-
-        <button type="button" class="btn btn-ghost" id="btnOpenData" title="导入导出与备份">
+      <div class="ledger-tools">
+        <button type="button" class="review-link" id="btnNavAiReview" aria-label="AI 点评" title="查看账单点评选项"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-2.2 6.8L1 12l6.8 2.2L10 21l2.2-6.8L19 12l-6.8-2.2L10 3ZM19 2v6m-3-3h6"/></svg> AI 点评</button>
+        <span class="tool-divider"></span>
+        <button type="button" class="btn btn-ghost" id="btnOpenData" title="导入导出与备份" aria-label="导入导出与备份">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>备份/导出</span>
         </button>
-
         <button type="button" class="btn btn-icon" id="btnThemeToggle" title="切换深色/浅色模式" aria-label="切换深色/浅色模式">
           <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
-
-        <button type="button" class="btn btn-ghost" id="btnNavAiReview" title="根据当前账单生成订阅者人格画像与 AI 点评">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
-          <span>AI 账单点评</span>
+        <button type="button" class="btn btn-ghost" id="btnOpenSettings" aria-label="设置与 AI" title="预算、多币种汇率与 AI 引擎配置">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
+      </div>
+    </header>
 
-        <button type="button" class="btn btn-ai" id="btnScanScreenshot" title="上传或粘贴会员/账单截图，AI 自动识别填充">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          <span>截图智能识别</span>
-        </button>
-
+    <main id="subsPageView">
+      <div class="page-heading">
+        <div class="page-heading-title">
+          <h2>订阅概览</h2>
+          <details class="example-note pop-menu hidden" id="demoBanner">
+            <summary>示例数据 <svg width="13" height="13" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+            <div class="pop-content">
+              <p>当前账本含示例订阅。清空前请确认没有需要保留的记录。</p>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnDismissDemo">隐藏提示</button>
+              <button type="button" class="btn btn-xs btn-outline-danger" id="btnClearDemo">清空订阅</button>
+            </div>
+          </details>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-secondary" id="btnScanScreenshot" title="上传或粘贴截图自动填表"><svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20M8 8h8m-8 8h8"/></svg><span>截图识别</span></button>
         <button type="button" class="btn btn-primary" id="btnAddSub">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           <span>新增订阅</span>
           <kbd class="shortcut-hint">N</kbd>
         </button>
+        </div>
       </div>
-    </header>
-
-    <!-- ==================== 界面 1：订阅与单次氪金均摊账本 ==================== -->
-    <main id="subsPageView">
-    <!-- 示例数据提示条 -->
-    <div class="demo-banner hidden" id="demoBanner">
-      <div class="demo-banner-content">
-        <span class="demo-dot"></span>
-        <span>当前展示为<strong>示例订阅数据</strong>，方便您预览多币种折算、拼车均摊与扣款日历效果。所有改动均保存在您的浏览器本地。</span>
-      </div>
-      <div class="demo-banner-actions">
-        <button type="button" class="btn btn-xs btn-outline-danger" id="btnClearDemo">清空并开始记录</button>
-        <button type="button" class="btn btn-xs btn-ghost" id="btnDismissDemo">隐藏提示</button>
-      </div>
-    </div>
-
-    <!-- 核心指标卡片区 -->
-    <section class="kpi-grid" aria-label="核心开销概览">
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">月均固定开销 (均摊)</span>
-          <button type="button" class="kpi-action-link" id="btnQuickBudget">设预算</button>
-        </div>
-        <div class="kpi-value-row">
-          <span class="kpi-currency">¥</span>
-          <span class="kpi-number" id="kpiMonthly">0.00</span>
-          <span class="kpi-unit">/月</span>
-        </div>
-        <div class="kpi-subtext" id="kpiDailySub">日均成本 ¥0.00 · 生效中 0 项</div>
-        <div class="budget-bar-wrap" id="budgetBarWrap">
-          <div class="budget-bar-labels">
-            <span id="budgetStatusText">月度预算 ¥3,500</span>
-            <span id="budgetPercentText">0%</span>
-          </div>
-          <div class="budget-track">
-            <div class="budget-fill" id="budgetFill" style="width: 0%"></div>
-          </div>
-        </div>
-      </article>
-
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label">年度预计总支出</span>
-          <span class="kpi-pill" id="kpiActiveCountPill">0 项订阅</span>
-        </div>
-        <div class="kpi-value-row">
-          <span class="kpi-currency">¥</span>
-          <span class="kpi-number" id="kpiYearly">0.00</span>
-          <span class="kpi-unit">/年</span>
-        </div>
-        <div class="kpi-subtext" id="kpiTrialSub">不含免费试用期未转正项目</div>
-        <div class="kpi-footer-note" id="kpiLifetimeSub">买断制软件资产：0 项 (¥0)</div>
-      </article>
-
-      <article class="kpi-card">
-        <div class="kpi-header">
-          <span class="kpi-label" id="kpiThisMonthLabel">本月实际账单</span>
-          <span class="kpi-pill kpi-pill-blue" id="kpiThisMonthCount">共 0 笔</span>
-        </div>
-        <div class="kpi-value-row">
-          <span class="kpi-currency">¥</span>
-          <span class="kpi-number" id="kpiThisMonthTotal">0.00</span>
-        </div>
-        <div class="cashflow-split">
-          <div class="cashflow-split-item">
-            <span class="dot dot-paid"></span>
-            <span>已付 <strong id="kpiThisMonthPaid">¥0.00</strong></span>
-          </div>
-          <div class="cashflow-split-divider"></div>
-          <div class="cashflow-split-item">
-            <span class="dot dot-pending"></span>
-            <span>待付 <strong id="kpiThisMonthRemaining">¥0.00</strong></span>
-          </div>
-        </div>
-        <div class="kpi-footer-note" id="kpiThisMonthHint">按自然月统计实际扣款金额</div>
-      </article>
-
-      <article class="kpi-card" id="kpiUpcomingCard">
-        <div class="kpi-header">
-          <span class="kpi-label" id="kpiUpcomingLabel">近 14 天续费预警</span>
-          <span class="kpi-pill" id="kpiUpcomingBadge">0 笔临近</span>
-        </div>
-        <div class="kpi-value-row">
-          <span class="kpi-currency">¥</span>
-          <span class="kpi-number" id="kpiUpcomingAmount">0.00</span>
-        </div>
-        <div class="upcoming-highlight" id="kpiNearestItem">
-          近期无即将扣款的订阅
-        </div>
-        <div class="kpi-footer-note" id="kpiTrialAlertText">自动续费与试用期到期监控中</div>
-      </article>
-    </section>
-
-    <!-- AI 订阅者画像与账单点评区 -->
-    <section class="persona-section panel-card" id="aiPersonaSection" aria-label="AI 订阅者画像与账单点评">
-      <div class="persona-header">
-        <div class="persona-title-group">
-          <div class="persona-sparkle-icon" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-          </div>
-          <div>
-            <div class="persona-title-line">
-              <h2 class="panel-title">AI 订阅者画像与账单点评</h2>
-              <span class="persona-time-pill hidden" id="aiReviewTimestamp">刚刚生成</span>
+      <section class="ledger-top" aria-label="订阅开销和续费">
+        <article class="statement">
+          <div class="statement-main">
+            <div class="statement-total">
+              <div class="statement-label">月均开销 <button type="button" id="btnQuickBudget"><svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5 17 3v4M20 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V7Zm1 5h-5a2 2 0 0 0 0 4h5z"/></svg>设预算</button></div>
+              <div class="statement-money"><span>¥</span><strong id="kpiMonthly">0.00</strong></div>
+              <div class="budget-meter" id="budgetBarWrap">
+                <div class="budget-track"><div class="budget-fill" id="budgetFill"></div></div>
+                <div class="budget-details"><span id="budgetStatusText"></span><span id="budgetPercentText"></span></div>
+              </div>
             </div>
-            <p class="panel-desc">基于您的订阅组合、跨区技巧与开销结构，解读您是什么样的数字生活玩家</p>
+            <div class="spark-panel">
+              <div class="spark-title">
+                <span id="sparkValue">未来 12 个月扣款</span>
+                <button type="button" id="seeForecast" aria-label="查看全年扣款预测"><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></button>
+              </div>
+              <div id="sparkBars" class="spark-bars" aria-label="选择月份查看扣款预测"></div>
+            </div>
           </div>
-        </div>
+          <div class="statement-foot">
+            <div><span>年化开销</span><strong>¥<span id="kpiYearly">0.00</span></strong></div>
+            <div><span id="kpiThisMonthLabel">本月预计扣款</span><strong>¥<span id="kpiThisMonthTotal">0.00</span></strong></div>
+            <div><span>其中待扣</span><strong id="kpiThisMonthRemaining">¥0.00</strong></div>
+            <button type="button" id="openBreakdown">明细 <svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+        </article>
+        <article class="renewals" id="kpiUpcomingCard">
+          <div class="renewal-top">
+            <h3><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20q2 2 4 0"/></svg>即将续费 <span id="kpiUpcomingBadge">0</span></h3>
+            <button type="button" id="showCalendar"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 11h18M8 15h2m4 0h2"/></svg>扣款日历</button>
+          </div>
+          <div id="renewalItems"></div>
+          <div class="renewal-foot">
+            <span id="kpiUpcomingLabel"></span>
+            <strong>¥<span id="kpiUpcomingAmount">0.00</span></strong>
+            <button type="button" id="viewRenewals" aria-pressed="false">查看全部<svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          </div>
+        </article>
+      </section>
 
-        <div class="persona-controls">
-          <button type="button" class="btn btn-xs btn-ghost ai-engine-pill hidden" id="btnAiEngineQuick" title="点击配置本机 AI 套餐 CLI 或 Gemini API Key">
-            <span class="ai-engine-dot" id="aiEnginePillDot"></span>
-            <span id="aiEnginePillText">配置 AI</span>
-          </button>
-          <div class="segmented-control" id="aiReviewModeTabs" role="tablist">
-            <button type="button" class="seg-btn active" data-review-mode="insight" role="tab" aria-selected="true">深度画像</button>
-            <button type="button" class="seg-btn" data-review-mode="roast" role="tab" aria-selected="false">毒舌锐评</button>
-          </div>
-          <button type="button" class="btn btn-xs btn-ai" id="btnGenerateReview">
-            <span id="btnGenerateReviewText">生成 AI 点评</span>
-          </button>
+      <section class="ledger-list" aria-label="订阅清单">
+        <div class="ledger-toolbar">
+        <div class="status-tabs" id="statusTabs" role="group" aria-label="订阅状态">
+          <button type="button" class="status-tab active" data-status="all">全部 <span class="tab-count" id="countAll">0</span></button>
+          <button type="button" class="status-tab" data-status="active">生效中 <span class="tab-count" id="countActive">0</span></button>
+          <button type="button" class="status-tab" data-status="trial">试用中 <span class="tab-count" id="countTrial">0</span></button>
+          <button type="button" class="status-tab" data-status="lifetime">买断制 <span class="tab-count" id="countLifetime">0</span></button>
+          <button type="button" class="status-tab" data-status="paused">已停用 <span class="tab-count" id="countPaused">0</span></button>
         </div>
+          <div class="ledger-controls">
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" placeholder="搜索订阅" aria-label="搜索名称、账号或支付方式" autocomplete="off" />
+          </div>
+            <details class="pop-menu filter-menu" id="ledgerFilters">
+              <summary><svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z"/></svg>筛选<span id="filterCount" hidden></span></summary>
+              <div class="pop-content">
+                <label for="categoryFilter">分类</label>
+          <select id="categoryFilter" class="filter-field" aria-label="按分类筛选">
+            <option value="all">全部分类</option>
+          </select>
+                <label for="cycleFilter">计费周期</label>
+          <select id="cycleFilter" class="filter-field" aria-label="按计费周期筛选">
+            <option value="all">全部周期</option>
+            <option value="monthly">按月</option>
+            <option value="yearly">按年</option>
+            <option value="biennial">按两年</option>
+            <option value="quarterly">按季</option>
+            <option value="semiannual">按半年</option>
+            <option value="weekly">按周</option>
+            <option value="oneoff">单次均摊</option>
+            <option value="lifetime">买断制</option>
+          </select>
+                <label for="sortSelect">排序方式</label>
+          <select id="sortSelect" class="filter-field" aria-label="排序方式">
+            <option value="nextBill">最近续费优先</option>
+            <option value="monthlyDesc">月均开销：高 → 低</option>
+            <option value="monthlyAsc">月均开销：低 → 高</option>
+            <option value="yearlyDesc">年化支出：高 → 低</option>
+            <option value="nameAsc">按软件名称 A-Z</option>
+          </select>
+                <div class="filter-actions">
+                  <button type="button" id="clearFilters">重置筛选</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="doneFilters">完成</button>
+                </div>
+              </div>
+            </details>
+          <div class="view-switcher" role="group" aria-label="视图模式">
+            <button type="button" class="view-btn" data-view="grid" aria-pressed="false" title="卡片视图" aria-label="卡片视图">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            </button>
+            <button type="button" class="view-btn active" data-view="table" aria-pressed="true" title="表格视图" aria-label="表格视图">
+              <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg>
+            </button>
+          </div>
+          </div>
+        </div>
+        <div class="filter-summary" id="activeFilters" hidden></div>
+        <div id="subscriptionListContainer"></div>
+      </section>
+    </main>
+
+    <main id="analysisPageView" class="hidden">
+      <div class="page-heading">
+        <h2>支出分析</h2>
+        <button type="button" class="btn btn-secondary" data-go-ledger>返回订阅清单</button>
       </div>
-
-      <div id="aiReviewBody" class="persona-body"></div>
-    </section>
-
+      <section class="analysis-summary" aria-label="开销明细" id="ledgerBreakdown">
+        <div><h3 id="kpiActiveCountPill"></h3><p id="kpiDailySub"></p><p id="kpiTrialSub"></p></div>
+        <div><h3>本月已扣 <span id="kpiThisMonthPaid"></span></h3><p id="kpiThisMonthCount"></p><p id="kpiThisMonthHint"></p></div>
+        <div><h3>订阅提醒</h3><p id="kpiTrialAlertText"></p><p id="kpiLifetimeSub"></p></div>
+      </section>
     <!-- 可视化分析区：左分类占比 + 右现金流预测/日历 -->
     <section class="analytics-grid" aria-label="支出结构与日历分析">
       <div class="panel-card">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">开销分类占比</h2>
-            <p class="panel-desc">点击分类可快速筛选下方订阅列表</p>
+            <p class="panel-desc">选择分类，查看对应订阅</p>
           </div>
           <button type="button" class="btn btn-xs btn-ghost hidden" id="btnResetCatFilter">清除筛选</button>
         </div>
@@ -265,60 +240,38 @@
         </div>
       </div>
     </section>
-
-    <!-- 订阅列表管理区 -->
-    <section class="list-section" aria-label="订阅列表">
-      <div class="list-toolbar">
-        <div class="status-tabs" id="statusTabs" role="tablist">
-          <button type="button" class="status-tab active" data-status="all">全部 <span class="tab-count" id="countAll">0</span></button>
-          <button type="button" class="status-tab" data-status="active">生效中 <span class="tab-count" id="countActive">0</span></button>
-          <button type="button" class="status-tab" data-status="trial">试用中 <span class="tab-count" id="countTrial">0</span></button>
-          <button type="button" class="status-tab" data-status="lifetime">买断制 <span class="tab-count" id="countLifetime">0</span></button>
-          <button type="button" class="status-tab" data-status="paused">已停用 <span class="tab-count" id="countPaused">0</span></button>
+    <!-- AI 订阅者画像与账单点评区 -->
+    <section class="persona-section panel-card" id="aiPersonaSection" aria-label="AI 订阅者画像与账单点评">
+      <div class="persona-header">
+        <div class="persona-title-group">
+          <div class="persona-sparkle-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+          </div>
+          <div>
+            <div class="persona-title-line">
+              <h2 class="panel-title">AI 订阅者画像与账单点评</h2>
+              <span class="persona-time-pill hidden" id="aiReviewTimestamp">刚刚生成</span>
+            </div>
+            <p class="panel-desc">点击生成后，所选 AI 引擎将处理订阅摘要和开销信息。</p>
+          </div>
         </div>
 
-        <div class="filter-controls">
-          <div class="search-box">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="search" id="searchInput" placeholder="搜索名称、账号、支付方式..." autocomplete="off" />
+        <div class="persona-controls">
+          <button type="button" class="btn btn-xs btn-ghost ai-engine-pill hidden" id="btnAiEngineQuick" title="点击配置本机 AI 套餐 CLI 或 Gemini API Key">
+            <span class="ai-engine-dot" id="aiEnginePillDot"></span>
+            <span id="aiEnginePillText">配置 AI</span>
+          </button>
+          <div class="segmented-control" id="aiReviewModeTabs" role="tablist">
+            <button type="button" class="seg-btn active" data-review-mode="insight" role="tab" aria-selected="true">深度画像</button>
+            <button type="button" class="seg-btn" data-review-mode="roast" role="tab" aria-selected="false">毒舌锐评</button>
           </div>
-
-          <select id="categoryFilter" class="control-select" aria-label="按分类筛选">
-            <option value="all">全部分类</option>
-          </select>
-
-          <select id="cycleFilter" class="control-select" aria-label="按计费周期筛选">
-            <option value="all">全部周期</option>
-            <option value="monthly">按月</option>
-            <option value="yearly">按年</option>
-            <option value="biennial">按两年</option>
-            <option value="quarterly">按季</option>
-            <option value="semiannual">按半年</option>
-            <option value="weekly">按周</option>
-            <option value="oneoff">单次均摊</option>
-            <option value="lifetime">买断制</option>
-          </select>
-
-          <select id="sortSelect" class="control-select" aria-label="排序方式">
-            <option value="nextBill">最近续费优先</option>
-            <option value="monthlyDesc">月均开销：高 → 低</option>
-            <option value="monthlyAsc">月均开销：低 → 高</option>
-            <option value="yearlyDesc">年化支出：高 → 低</option>
-            <option value="nameAsc">按软件名称 A-Z</option>
-          </select>
-
-          <div class="view-switcher" role="group" aria-label="视图模式">
-            <button type="button" class="view-btn active" data-view="grid" title="卡片视图" aria-label="卡片视图">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-            </button>
-            <button type="button" class="view-btn" data-view="table" title="表格视图" aria-label="表格视图">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            </button>
-          </div>
+          <button type="button" class="btn btn-xs btn-ai" id="btnGenerateReview">
+            <span id="btnGenerateReviewText">生成 AI 点评</span>
+          </button>
         </div>
       </div>
 
-      <div id="subscriptionListContainer"></div>
+      <div id="aiReviewBody" class="persona-body"></div>
     </section>
     </main>
 
@@ -344,7 +297,7 @@
 
           <button type="button" class="btn btn-ai" id="btnDailyScanBill">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <span>导入微信/支付宝月结图</span>
+            <span>导入账单</span>
           </button>
 
           <button type="button" class="btn btn-primary" id="btnOpenManualBill">
@@ -465,7 +418,7 @@
     </main>
 
     <footer class="app-footer">
-      <span id="footerStorageHint">SubLedger · 数据私密存储在本地，支持 subledger CLI 本地落盘同步与 JSON / CSV 备份</span>
+      <span id="footerStorageHint">BurnBookLedger · 数据私密存储在本地，支持 subledger CLI 本地落盘同步与 JSON / CSV 备份</span>
       <div class="footer-rate-group">
         <span class="live-rate-dot" id="footerRateDot"></span>
         <span id="footerRateHint">实时汇率基准：CNY (¥)</span>
@@ -531,31 +484,6 @@
           </div>
         </div>
 
-        <!-- 软件真实图标选择与图片上传 -->
-        <div class="logo-picker-row">
-          <div class="avatar-preview-box" id="formAvatarPreviewWrap"></div>
-          <div class="form-field">
-            <label for="subBrandKey">软件图标样式</label>
-            <select id="subBrandKey">
-              <option value="auto">智能自动识别图标 (推荐)</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label>获取 / 上传图标 (选填)</label>
-            <div class="logo-upload-actions">
-              <button type="button" class="btn btn-secondary btn-upload" id="btnSearchAppIcon" title="按软件名称从应用商店抓取真实高清图标">
-                <span>搜官方图标</span>
-              </button>
-              <label class="btn btn-secondary btn-upload">
-                <span>本地图片</span>
-                <input type="file" id="subLogoUpload" accept="image/*" hidden />
-              </label>
-              <button type="button" class="btn btn-xs btn-ghost hidden" id="btnClearCustomLogo">重置</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="form-divider"></div>
 
         <!-- 计费金额、恢复原价、币种、周期与拼车 -->
         <div class="form-grid-5">
@@ -628,9 +556,8 @@
           </label>
         </div>
 
-        <div class="form-divider"></div>
-
-        <!-- 扣款渠道、账号与备注 -->
+        <details class="form-optional">
+          <summary>支付方式、账号与备注</summary>
         <div class="form-grid-2">
           <div class="form-field">
             <label for="subPayment">扣款渠道 / 支付方式</label>
@@ -655,6 +582,32 @@
             <input type="text" id="subNote" placeholder="例如：首月优惠 $15，次月恢复 $30" />
           </div>
         </div>
+        </details>
+        <details class="form-optional">
+          <summary>自定义图标</summary>
+        <div class="logo-picker-row">
+          <div class="avatar-preview-box" id="formAvatarPreviewWrap"></div>
+          <div class="form-field">
+            <label for="subBrandKey">软件图标样式</label>
+            <select id="subBrandKey">
+              <option value="auto">智能自动识别图标 (推荐)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>获取 / 上传图标 (选填)</label>
+            <div class="logo-upload-actions">
+              <button type="button" class="btn btn-secondary btn-upload" id="btnSearchAppIcon" title="按软件名称从应用商店抓取真实高清图标">
+                <span>搜官方图标</span>
+              </button>
+              <label class="btn btn-secondary btn-upload">
+                <span>本地图片</span>
+                <input type="file" id="subLogoUpload" accept="image/*" hidden />
+              </label>
+              <button type="button" class="btn btn-xs btn-ghost hidden" id="btnClearCustomLogo">重置</button>
+            </div>
+          </div>
+        </div>
+        </details>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close-modal="subModal">取消</button>
